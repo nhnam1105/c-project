@@ -27,7 +27,7 @@ export const config = {
   ai: {
     enabled: (process.env.AI_ENABLED ?? 'true').toLowerCase() === 'true',
     anthropicApiKey: process.env.ANTHROPIC_API_KEY ?? '',
-    claudeModel: process.env.CLAUDE_MODEL ?? 'claude-3-5-haiku-latest',
+    claudeModel: process.env.CLAUDE_MODEL ?? 'claude-haiku-5-5',
   },
 
   server: {

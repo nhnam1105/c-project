@@ -64,7 +64,26 @@ npm run db:seed
 gcloud auth login
 gcloud config set project <PROJECT_ID>
 
-gcloud services enable run.googleapis.com artifactregistry.googleapis.com cloudbuild.googleapis.com
+gcloud services enable run.googleapis.com artifactregistry.googleapis.com cloudbuild.googleapis.com secretmanager.googleapis.com
+```
+
+Lưu các giá trị bí mật vào **Secret Manager** (không để lộ trong cấu hình service):
+
+```powershell
+# Mỗi lệnh: thay <...> bằng giá trị thật. --data-file=- đọc từ stdin.
+"<DATABASE_URL>"       | gcloud secrets create DATABASE_URL       --data-file=-
+"<token-bot>"          | gcloud secrets create TELEGRAM_BOT_TOKEN --data-file=-
+"<key-claude>"         | gcloud secrets create ANTHROPIC_API_KEY  --data-file=-
+"<chuoi-bi-mat-tu-dat>" | gcloud secrets create WEBHOOK_SECRET    --data-file=-
+"<mat-khau-portal>"    | gcloud secrets create PORTAL_PASSWORD    --data-file=-
+
+# Cho phép Cloud Run đọc secret (service account mặc định của Compute Engine)
+$PROJECT_NUMBER = gcloud projects describe (gcloud config get-value project) --format="value(projectNumber)"
+foreach ($s in "DATABASE_URL","TELEGRAM_BOT_TOKEN","ANTHROPIC_API_KEY","WEBHOOK_SECRET","PORTAL_PASSWORD") {
+  gcloud secrets add-iam-policy-binding $s `
+    --member "serviceAccount:$PROJECT_NUMBER-compute@developer.gserviceaccount.com" `
+    --role roles/secretmanager.secretAccessor
+}
 ```
 
 ---
@@ -82,12 +101,8 @@ gcloud run deploy driver-cashflow `
   --max-instances 1 `
   --memory 512Mi `
   --cpu 1 `
-  --set-env-vars "TELEGRAM_MODE=webhook,TZ=Asia/Ho_Chi_Minh,AI_ENABLED=true,CLAUDE_MODEL=claude-3-5-haiku-latest" `
-  --set-env-vars "DATABASE_URL=postgresql://...neon.../dbname?sslmode=require" `
-  --set-env-vars "TELEGRAM_BOT_TOKEN=<token-bot>" `
-  --set-env-vars "ANTHROPIC_API_KEY=<key-claude>" `
-  --set-env-vars "WEBHOOK_SECRET=<chuoi-bi-mat-tu-dat>" `
-  --set-env-vars "PORTAL_PASSWORD=<mat-khau-portal>"
+  --set-env-vars "TELEGRAM_MODE=webhook,TZ=Asia/Ho_Chi_Minh,AI_ENABLED=true,CLAUDE_MODEL=claude-haiku-5-5" `
+  --set-secrets "DATABASE_URL=DATABASE_URL:latest,TELEGRAM_BOT_TOKEN=TELEGRAM_BOT_TOKEN:latest,ANTHROPIC_API_KEY=ANTHROPIC_API_KEY:latest,WEBHOOK_SECRET=WEBHOOK_SECRET:latest,PORTAL_PASSWORD=PORTAL_PASSWORD:latest"
 ```
 
 - `--min-instances 0`: không có request thì tắt → **không tốn tiền khi rảnh**.
