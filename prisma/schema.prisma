@@ -1,0 +1,120 @@
+// Prisma schema cho hệ thống quản lý dòng tiền tài xế
+// Dev: SQLite. Deploy: đổi provider sang "postgresql" và cập nhật DATABASE_URL.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Xe ô tô
+model Car {
+  id         String   @id @default(cuid())
+  plate      String   @unique // biển số, vd "30A-12345"
+  name       String? // tên gợi nhớ (tuỳ chọn)
+  active     Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  reports    DailyReport[]
+  chats      TelegramChat[]
+}
+
+// Tài xế
+model Driver {
+  id          String   @id @default(cuid())
+  name        String
+  phone       String?
+  telegramId  String? // id telegram cá nhân (tuỳ chọn)
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  reports     DailyReport[]
+  chats       TelegramChat[]
+}
+
+// Ca làm việc
+enum Shift {
+  MORNING // ca sáng
+  EVENING // ca tối
+  FULL // cả ngày / không rõ
+}
+
+// Mỗi nhóm chat Telegram ứng với 1 xe + 1 tài xế (theo tên nhóm).
+// Khi tin nhắn đến, tra chatId để biết xe/tài xế nào.
+model TelegramChat {
+  id         String   @id @default(cuid())
+  chatId     String   @unique // id nhóm chat telegram
+  title      String? // tên nhóm, vd "30A-12345 - Nguyễn Văn A"
+  shift      Shift    @default(FULL)
+
+  carId      String?
+  car        Car?     @relation(fields: [carId], references: [id])
+  driverId   String?
+  driver     Driver?  @relation(fields: [driverId], references: [id])
+
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  reports    DailyReport[]
+}
+
+// Trạng thái xử lý bản ghi
+enum ReportStatus {
+  PENDING // chờ map xe/tài xế
+  PARSED // đã bóc tách thành công
+  NEEDS_REVIEW // cần người xem lại (parse không chắc chắn)
+}
+
+// Nguồn bóc tách dữ liệu
+enum ParseSource {
+  REGEX
+  AI_TEXT
+  AI_IMAGE
+  MANUAL
+}
+
+// Bản ghi dòng tiền hàng ngày của 1 tài xế trên 1 xe
+model DailyReport {
+  id            String       @id @default(cuid())
+  reportDate    DateTime // ngày báo cáo (00:00 theo TZ)
+  shift         Shift        @default(FULL)
+
+  // Số liệu tiền (đơn vị: nghìn đồng, đúng như tài xế nhắn)
+  xanh          Int          @default(0) // doanh thu XanhSM
+  ngoai         Int          @default(0) // khách bắt ngoài
+  vetc          Int          @default(0) // phí ETC/VETC
+  chuyen        Int? // số chuyến
+  tong          Int          @default(0) // tổng doanh thu
+  ck            Int          @default(0) // số tiền chuyển khoản cho chủ xe
+  mdx           Int          @default(0) // ưu đãi Mùa Đông Xanh
+
+  // Quan hệ
+  carId         String?
+  car           Car?         @relation(fields: [carId], references: [id])
+  driverId      String?
+  driver        Driver?      @relation(fields: [driverId], references: [id])
+  chatId        String?
+  chat          TelegramChat? @relation(fields: [chatId], references: [id])
+
+  // Metadata xử lý
+  status        ReportStatus @default(PARSED)
+  parseSource   ParseSource  @default(REGEX)
+  rawText       String? // tin nhắn gốc
+  imageUrl      String? // đường dẫn ảnh nếu có
+  parseNote     String? // ghi chú khi parse không chắc chắn
+
+  telegramMsgId String? // id tin nhắn telegram (chống trùng)
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  // Một tài xế/xe không báo trùng cùng ngày + ca
+  @@unique([reportDate, carId, driverId, shift], name: "uniq_report")
+  @@index([reportDate])
+  @@index([carId])
+  @@index([driverId])
+}

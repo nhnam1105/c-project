@@ -1,0 +1,153 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background: #f4f6f8;
+  color: #1a1a1a;
+}
+header {
+  background: #2e7d32;
+  color: #fff;
+  padding: 16px 24px;
+}
+header h1 {
+  margin: 0;
+  font-size: 20px;
+}
+main {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 24px;
+}
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  background: #fff;
+  padding: 16px;
+  border-radius: 10px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  align-items: flex-end;
+}
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.field label {
+  font-size: 12px;
+  color: #666;
+  font-weight: 600;
+}
+.field input,
+.field select {
+  padding: 8px 10px;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  font-size: 14px;
+}
+.field.actions {
+  flex-direction: row;
+  gap: 8px;
+}
+button {
+  padding: 9px 16px;
+  border: 1px solid #ccc;
+  background: #fff;
+  border-radius: 6px;
+  font-size: 14px;
+  cursor: pointer;
+}
+button.primary {
+  background: #2e7d32;
+  color: #fff;
+  border-color: #2e7d32;
+}
+button:hover {
+  opacity: 0.9;
+}
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 20px 0;
+}
+.card {
+  background: #fff;
+  border-radius: 10px;
+  padding: 14px 18px;
+  min-width: 140px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+.card .label {
+  font-size: 12px;
+  color: #666;
+}
+.card .value {
+  font-size: 22px;
+  font-weight: 700;
+  margin-top: 4px;
+}
+.card.green .value {
+  color: #2e7d32;
+}
+.table-wrap {
+  background: #fff;
+  border-radius: 10px;
+  padding: 8px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  overflow-x: auto;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+th,
+td {
+  padding: 10px 12px;
+  text-align: left;
+  border-bottom: 1px solid #eee;
+  white-space: nowrap;
+}
+th {
+  color: #555;
+  font-size: 12px;
+  text-transform: uppercase;
+}
+th.num,
+td.num {
+  text-align: right;
+}
+tbody tr:hover {
+  background: #fafafa;
+}
+.badge {
+  padding: 3px 8px;
+  border-radius: 12px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.badge.ok {
+  background: #e8f5e9;
+  color: #2e7d32;
+}
+.badge.review {
+  background: #fff3e0;
+  color: #e65100;
+}
+.badge.pending {
+  background: #fce4ec;
+  color: #c2185b;
+}
+.empty {
+  text-align: center;
+  color: #999;
+  padding: 24px;
+}
+.total-row td {
+  font-weight: 700;
+  background: #e8f5e9;
+}

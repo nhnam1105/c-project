@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Quản lý dòng tiền tài xế</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <header>
+      <h1>🚗 Quản lý dòng tiền tài xế</h1>
+    </header>
+
+    <main>
+      <section class="filters">
+        <div class="field">
+          <label>Từ ngày</label>
+          <input type="date" id="from" />
+        </div>
+        <div class="field">
+          <label>Đến ngày</label>
+          <input type="date" id="to" />
+        </div>
+        <div class="field">
+          <label>Xe</label>
+          <select id="carId"><option value="">Tất cả</option></select>
+        </div>
+        <div class="field">
+          <label>Tài xế</label>
+          <select id="driverId"><option value="">Tất cả</option></select>
+        </div>
+        <div class="field">
+          <label>Trạng thái</label>
+          <select id="status">
+            <option value="">Tất cả</option>
+            <option value="PARSED">OK</option>
+            <option value="NEEDS_REVIEW">Cần kiểm tra</option>
+            <option value="PENDING">Chờ gán xe/TX</option>
+          </select>
+        </div>
+        <div class="field actions">
+          <button id="applyBtn" class="primary">Lọc</button>
+          <button id="exportBtn">⬇ Xuất Excel</button>
+        </div>
+      </section>
+
+      <section class="summary" id="summary"></section>
+
+      <section class="table-wrap">
+        <table id="reportTable">
+          <thead>
+            <tr>
+              <th>Ngày</th>
+              <th>Ca</th>
+              <th>Xe</th>
+              <th>Tài xế</th>
+              <th class="num">Xanh</th>
+              <th class="num">Ngoài</th>
+              <th class="num">VETC</th>
+              <th class="num">Chuyến</th>
+              <th class="num">Tổng</th>
+              <th class="num">Ck</th>
+              <th class="num">MĐX</th>
+              <th>Trạng thái</th>
+            </tr>
+          </thead>
+          <tbody id="reportBody"></tbody>
+        </table>
+        <p id="emptyMsg" class="empty" style="display: none">
+          Chưa có báo cáo nào khớp bộ lọc.
+        </p>
+      </section>
+    </main>
+
+    <script src="/app.js"></script>
+  </body>
+</html>
