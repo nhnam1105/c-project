@@ -3,6 +3,10 @@
 //   GET  /api/summary      - tổng hợp
 //   GET  /api/cars         - danh sách xe
 //   GET  /api/drivers      - danh sách tài xế
+//   GET    /api/config/assignments      - danh sách cấu hình ca
+//   POST   /api/config/assignments      - thêm cấu hình ca
+//   PUT    /api/config/assignments/:id  - sửa cấu hình ca
+//   DELETE /api/config/assignments/:id  - xoá cấu hình ca
 //   GET  /api/export.xlsx  - xuất Excel theo bộ lọc
 //   GET  /                 - trang portal
 
@@ -17,6 +21,13 @@ import { buildExcelBuffer } from '../services/excelService.js';
 import { parseYmd, formatReportDate } from '../lib/date.js';
 import { isMain } from '../lib/isMain.js';
 import { registerWebhook } from '../bot/webhook.js';
+import {
+  listAssignments,
+  createAssignment,
+  updateAssignment,
+  deleteAssignment,
+} from '../services/assignmentService.js';
+import { z } from 'zod';
 import type { ReportStatus } from '@prisma/client';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -100,6 +111,77 @@ app.get('/api/cars', async (_req, res) => {
 app.get('/api/drivers', async (_req, res) => {
   const drivers = await prisma.driver.findMany({ orderBy: { name: 'asc' } });
   res.json(drivers.map((d) => ({ id: d.id, name: d.name, phone: d.phone })));
+});
+
+// ===== Cấu hình ca (admin nhập tay) =====
+const assignmentSchema = z.object({
+  telegramUserId: z.string().trim().min(1).max(30),
+  driverName: z.string().trim().min(1).max(100),
+  carPlate: z.string().trim().min(1).max(30),
+  shift: z.enum(['MORNING', 'EVENING', 'FULL']),
+  startDate: z.string().min(1),
+  endDate: z.string().nullish(),
+});
+
+app.get('/api/config/assignments', async (_req, res) => {
+  try {
+    res.json(await listAssignments());
+  } catch (err) {
+    log.error('GET /api/config/assignments', err);
+    res.status(500).json({ error: 'Lỗi máy chủ' });
+  }
+});
+
+app.post('/api/config/assignments', express.json(), async (req, res) => {
+  const parsed = assignmentSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Vui lòng điền đủ các trường bắt buộc.' });
+    return;
+  }
+  try {
+    const result = await createAssignment(parsed.data);
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    res.status(201).json(result);
+  } catch (err) {
+    log.error('POST /api/config/assignments', err);
+    res.status(500).json({ error: 'Lỗi máy chủ' });
+  }
+});
+
+app.put('/api/config/assignments/:id', express.json(), async (req, res) => {
+  const parsed = assignmentSchema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: 'Vui lòng điền đủ các trường bắt buộc.' });
+    return;
+  }
+  try {
+    const result = await updateAssignment(req.params.id, parsed.data);
+    if (!result.ok) {
+      res.status(result.status).json({ error: result.error });
+      return;
+    }
+    res.json(result);
+  } catch (err) {
+    log.error('PUT /api/config/assignments', err);
+    res.status(500).json({ error: 'Lỗi máy chủ' });
+  }
+});
+
+app.delete('/api/config/assignments/:id', async (req, res) => {
+  try {
+    const ok = await deleteAssignment(req.params.id);
+    if (!ok) {
+      res.status(404).json({ error: 'Không tìm thấy cấu hình.' });
+      return;
+    }
+    res.json({ ok: true });
+  } catch (err) {
+    log.error('DELETE /api/config/assignments', err);
+    res.status(500).json({ error: 'Lỗi máy chủ' });
+  }
 });
 
 app.get('/api/export.xlsx', async (req, res) => {

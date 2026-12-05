@@ -1,4 +1,7 @@
-import 'dotenv/config';
+import dotenv from 'dotenv';
+
+// .env.local (do `neon env pull` tạo ra) được ưu tiên trước .env
+dotenv.config({ path: ['.env.local', '.env'] });
 
 function parseIds(raw: string | undefined): string[] {
   if (!raw) return [];
@@ -26,8 +29,8 @@ export const config = {
 
   ai: {
     enabled: (process.env.AI_ENABLED ?? 'true').toLowerCase() === 'true',
-    anthropicApiKey: process.env.ANTHROPIC_API_KEY ?? '',
-    claudeModel: process.env.CLAUDE_MODEL ?? 'claude-haiku-5-5',
+    geminiApiKey: process.env.GEMINI_API_KEY ?? '',
+    geminiModel: process.env.GEMINI_MODEL ?? 'gemini-3.8-flash',
   },
 
   server: {

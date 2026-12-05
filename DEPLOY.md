@@ -14,7 +14,7 @@ Neon Postgres (database)
 ```
 
 > Ước tính chi phí: với ~20 tài xế, vài chục tin/ngày → **gần như miễn phí**
-> (Cloud Run free tier + Neon free tier). Chỉ phát sinh phí AI khi gọi Claude.
+> (Cloud Run free tier + Neon free tier). Chỉ phát sinh phí AI khi gọi Gemini (có free tier).
 
 ---
 
@@ -36,6 +36,11 @@ Cần cài sẵn trên máy:
    postgresql://user:pass@ep-xxx.ap-southeast-1.aws.neon.tech/dbname?sslmode=require
    ```
    Giữ lại, sẽ dùng làm `DATABASE_URL`.
+
+> Neon cấp 2 URL: **pooled** (host có `-pooler`) và **unpooled**. Dùng **pooled**
+> cho `DATABASE_URL` của app trên Cloud Run; dùng **unpooled** khi chạy
+> `npm run db:deploy` (migrate). Nếu dùng `neon init`/`neon deploy`, hai giá trị
+> này được ghi sẵn vào `.env.local` (`DATABASE_URL`, `DATABASE_URL_UNPOOLED`).
 
 ---
 
@@ -73,13 +78,13 @@ Lưu các giá trị bí mật vào **Secret Manager** (không để lộ trong 
 # Mỗi lệnh: thay <...> bằng giá trị thật. --data-file=- đọc từ stdin.
 "<DATABASE_URL>"       | gcloud secrets create DATABASE_URL       --data-file=-
 "<token-bot>"          | gcloud secrets create TELEGRAM_BOT_TOKEN --data-file=-
-"<key-claude>"         | gcloud secrets create ANTHROPIC_API_KEY  --data-file=-
+"<key-gemini>"         | gcloud secrets create GEMINI_API_KEY     --data-file=-
 "<chuoi-bi-mat-tu-dat>" | gcloud secrets create WEBHOOK_SECRET    --data-file=-
 "<mat-khau-portal>"    | gcloud secrets create PORTAL_PASSWORD    --data-file=-
 
 # Cho phép Cloud Run đọc secret (service account mặc định của Compute Engine)
 $PROJECT_NUMBER = gcloud projects describe (gcloud config get-value project) --format="value(projectNumber)"
-foreach ($s in "DATABASE_URL","TELEGRAM_BOT_TOKEN","ANTHROPIC_API_KEY","WEBHOOK_SECRET","PORTAL_PASSWORD") {
+foreach ($s in "DATABASE_URL","TELEGRAM_BOT_TOKEN","GEMINI_API_KEY","WEBHOOK_SECRET","PORTAL_PASSWORD") {
   gcloud secrets add-iam-policy-binding $s `
     --member "serviceAccount:$PROJECT_NUMBER-compute@developer.gserviceaccount.com" `
     --role roles/secretmanager.secretAccessor
@@ -101,8 +106,8 @@ gcloud run deploy driver-cashflow `
   --max-instances 1 `
   --memory 512Mi `
   --cpu 1 `
-  --set-env-vars "TELEGRAM_MODE=webhook,TZ=Asia/Ho_Chi_Minh,AI_ENABLED=true,CLAUDE_MODEL=claude-haiku-5-5" `
-  --set-secrets "DATABASE_URL=DATABASE_URL:latest,TELEGRAM_BOT_TOKEN=TELEGRAM_BOT_TOKEN:latest,ANTHROPIC_API_KEY=ANTHROPIC_API_KEY:latest,WEBHOOK_SECRET=WEBHOOK_SECRET:latest,PORTAL_PASSWORD=PORTAL_PASSWORD:latest"
+  --set-env-vars "TELEGRAM_MODE=webhook,TZ=Asia/Ho_Chi_Minh,AI_ENABLED=true,GEMINI_MODEL=gemini-3.8-flash" `
+  --set-secrets "DATABASE_URL=DATABASE_URL:latest,TELEGRAM_BOT_TOKEN=TELEGRAM_BOT_TOKEN:latest,GEMINI_API_KEY=GEMINI_API_KEY:latest,WEBHOOK_SECRET=WEBHOOK_SECRET:latest,PORTAL_PASSWORD=PORTAL_PASSWORD:latest"
 ```
 
 - `--min-instances 0`: không có request thì tắt → **không tốn tiền khi rảnh**.
@@ -136,9 +141,12 @@ Khi app khởi động với `WEBHOOK_URL`, nó **tự đăng ký webhook** vớ
 
 ## Bước 6 — Thêm bot vào nhóm tài xế
 
-1. Đặt tên nhóm theo dạng `Biển số - Tên tài xế`, vd `30A-12345 - Nguyễn Văn A`.
-2. Thêm bot vào nhóm.
-3. Tài xế gửi báo cáo theo cú pháp (hoặc ảnh). Bot ghi nhận và phản hồi.
+1. Thêm bot vào nhóm (tên nhóm tuỳ ý, vd để biển số xe). Tắt Group Privacy của bot
+   trong @BotFather rồi thêm lại bot vào nhóm.
+2. Vào portal → tab **Cấu hình ca**, nhập từng lái xe: tên, biển số, Telegram ID, ca,
+   từ ngày / đến ngày. Lái xe gõ `/id` trong nhóm để biết Telegram ID.
+3. Tài xế gửi báo cáo theo cú pháp (hoặc ảnh). Bot tra cấu hình theo Telegram ID +
+   ngày báo cáo, ghi nhận và phản hồi.
 
 ---
 
@@ -161,7 +169,7 @@ npm run db:deploy
 
 ## Mẹo tiết kiệm & lưu ý
 
-- **Chi phí ~0**: `min-instances 0` + Neon free. Chỉ trả tiền AI (Claude) theo lượt.
+- **Chi phí ~0**: `min-instances 0` + Neon free. Chỉ trả tiền AI (Gemini) theo lượt.
 - **Lạnh (cold start)**: khi rảnh lâu, request đầu tiên chậm vài giây — chấp nhận được.
 - **Chưa có tên miền vẫn chạy tốt**: Cloud Run cấp sẵn HTTPS URL. Muốn tên miền
   riêng thì map domain sau trong Cloud Run → "Manage custom domains".

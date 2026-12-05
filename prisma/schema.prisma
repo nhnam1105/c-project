@@ -21,6 +21,7 @@ model Car {
 
   reports    DailyReport[]
   chats      TelegramChat[]
+  assignments ShiftAssignment[]
 }
 
 // Tài xế
@@ -35,6 +36,8 @@ model Driver {
 
   reports     DailyReport[]
   chats       TelegramChat[]
+  members     ChatMember[]
+  assignments ShiftAssignment[]
 }
 
 // Ca làm việc
@@ -61,6 +64,51 @@ model TelegramChat {
   updatedAt  DateTime @updatedAt
 
   reports    DailyReport[]
+  members    ChatMember[]
+}
+
+// Cấu hình ca do admin nhập tay ở portal: 1 người (Telegram ID) làm 1 xe,
+// 1 ca trong khoảng [startDate, endDate]. endDate trống = chưa kết thúc.
+// Khi tin nhắn đến, bot tra theo Telegram ID + ngày báo cáo.
+model ShiftAssignment {
+  id             String   @id @default(cuid())
+  telegramUserId String
+  driverId       String
+  driver         Driver   @relation(fields: [driverId], references: [id], onDelete: Restrict)
+  carId          String
+  car            Car      @relation(fields: [carId], references: [id], onDelete: Restrict)
+  shift          Shift
+  startDate      DateTime // UTC-midnight của ngày bắt đầu
+  endDate        DateTime? // UTC-midnight của ngày kết thúc (gồm cả ngày đó)
+
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([telegramUserId, startDate])
+  @@index([driverId])
+  @@index([carId])
+}
+
+// [Không còn dùng] Cách cũ: bot tự phát hiện người gửi. Thay bằng ShiftAssignment.
+// Giữ bảng để không xoá dữ liệu; có thể bỏ ở một migration dọn dẹp sau.
+model ChatMember {
+  id             String       @id @default(cuid())
+  chatId         String // TelegramChat.id (nội bộ)
+  chat           TelegramChat @relation(fields: [chatId], references: [id], onDelete: Cascade)
+  telegramUserId String // id Telegram cố định của người gửi
+  displayName    String
+  username       String?
+
+  driverId       String?
+  driver         Driver?      @relation(fields: [driverId], references: [id], onDelete: SetNull)
+  shift          Shift? // null = chưa cấu hình (dùng ca theo tên nhóm)
+
+  lastSeenAt     DateTime     @default(now())
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@unique([chatId, telegramUserId])
+  @@index([driverId])
 }
 
 // Trạng thái xử lý bản ghi
@@ -109,6 +157,7 @@ model DailyReport {
   parseNote     String? // ghi chú khi parse không chắc chắn
 
   telegramMsgId String? // id tin nhắn telegram (chống trùng)
+  senderId      String? // Telegram user id người gửi (để gán lại khi admin cấu hình)
   createdAt     DateTime     @default(now())
   updatedAt     DateTime     @updatedAt
 
@@ -117,4 +166,5 @@ model DailyReport {
   @@index([reportDate])
   @@index([carId])
   @@index([driverId])
+  @@index([chatId, senderId])
 }

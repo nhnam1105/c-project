@@ -11,7 +11,80 @@
       <h1>🚗 Quản lý dòng tiền tài xế</h1>
     </header>
 
-    <main>
+    <nav class="tabs">
+      <button class="tab active" data-tab="reports">Báo cáo</button>
+      <button class="tab" data-tab="config">Cấu hình ca</button>
+    </nav>
+
+    <main id="tab-config" style="display: none">
+      <p class="hint">
+        Mỗi dòng: một lái xe (theo Telegram ID) chạy một xe, một ca, trong một
+        khoảng ngày. Để trống "Đến ngày" nếu chưa biết ngày kết thúc. Khi bấm Lưu,
+        các báo cáo đang chờ của người đó trong khoảng ngày này được gán lại tự động.
+      </p>
+
+      <form id="asgForm" class="filters" autocomplete="off">
+        <input type="hidden" id="asgId" />
+        <div class="field">
+          <label for="asgName">Tên tài xế</label>
+          <input type="text" id="asgName" list="driverList" maxlength="100" required />
+          <datalist id="driverList"></datalist>
+        </div>
+        <div class="field">
+          <label for="asgPlate">Biển số xe</label>
+          <input type="text" id="asgPlate" list="carList" placeholder="29B-63427" required />
+          <datalist id="carList"></datalist>
+        </div>
+        <div class="field">
+          <label for="asgTgId">Telegram ID</label>
+          <input type="text" id="asgTgId" inputmode="numeric" placeholder="123456789" required />
+        </div>
+        <div class="field">
+          <label for="asgShift">Ca</label>
+          <select id="asgShift">
+            <option value="MORNING">Ca sáng</option>
+            <option value="EVENING">Ca tối</option>
+            <option value="FULL">Cả ngày</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="asgStart">Từ ngày</label>
+          <input type="date" id="asgStart" required />
+        </div>
+        <div class="field">
+          <label for="asgEnd">Đến ngày (tuỳ chọn)</label>
+          <input type="date" id="asgEnd" />
+        </div>
+        <div class="field actions">
+          <button type="submit" class="primary" id="asgSave">Thêm</button>
+          <button type="button" id="asgCancel" style="display: none">Hủy sửa</button>
+        </div>
+      </form>
+      <p id="configMsg" class="msg"></p>
+
+      <section class="table-wrap">
+        <table id="asgTable">
+          <thead>
+            <tr>
+              <th>Tài xế</th>
+              <th>Biển số</th>
+              <th>Telegram ID</th>
+              <th>Ca</th>
+              <th>Từ ngày</th>
+              <th>Đến ngày</th>
+              <th>Hiệu lực</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="asgBody"></tbody>
+        </table>
+        <p id="asgEmpty" class="empty" style="display: none">
+          Chưa có cấu hình ca nào. Điền form phía trên rồi bấm Thêm.
+        </p>
+      </section>
+    </main>
+
+    <main id="tab-reports">
       <section class="filters">
         <div class="field">
           <label>Từ ngày</label>

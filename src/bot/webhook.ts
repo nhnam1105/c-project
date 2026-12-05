@@ -32,7 +32,7 @@ export function registerWebhook(app: Express) {
       secretToken: config.telegram.webhookSecret || undefined,
     })
   );
-  log.info(`Webhook Telegram đã đăng ký tại ${path}`);
+  log.info('Webhook Telegram đã đăng ký tại /webhook/<token>');
 }
 
 // Đăng ký URL webhook với Telegram (gọi 1 lần sau khi deploy).
@@ -48,5 +48,5 @@ export async function setWebhook() {
   await bot.api.setWebhook(url, {
     secret_token: config.telegram.webhookSecret || undefined,
   });
-  log.info(`Đã đặt webhook: ${url}`);
+  log.info(`Đã đặt webhook: ${config.telegram.webhookUrl.replace(/\/$/, '')}/webhook/<token>`);
 }

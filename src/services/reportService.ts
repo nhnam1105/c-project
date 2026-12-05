@@ -15,6 +15,7 @@ export interface SaveReportInput {
   rawText?: string | null;
   imageUrl?: string | null;
   telegramMsgId?: string | null;
+  senderId?: string | null; // Telegram user id người gửi
 }
 
 export interface SaveReportResult {
@@ -66,6 +67,7 @@ export async function saveReport(
     imageUrl: input.imageUrl ?? null,
     parseNote: warnings.length ? warnings.join(' | ') : null,
     telegramMsgId: input.telegramMsgId ?? null,
+    senderId: input.senderId ?? null,
   };
 
   // Chống trùng: nếu đã có báo cáo cùng ngày+xe+tài xế+ca -> cập nhật.

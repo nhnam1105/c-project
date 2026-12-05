@@ -151,3 +151,49 @@ tbody tr:hover {
   font-weight: 700;
   background: #e8f5e9;
 }
+.tabs {
+  max-width: 1200px;
+  margin: 16px auto 0;
+  padding: 0 24px;
+  display: flex;
+  gap: 8px;
+}
+.tab {
+  border-radius: 6px 6px 0 0;
+  background: #e9edf0;
+}
+.tab.active {
+  background: #fff;
+  font-weight: 700;
+  border-bottom-color: #fff;
+  color: #2e7d32;
+}
+.hint {
+  color: #555;
+  font-size: 14px;
+  margin: 0 0 16px;
+}
+.msg {
+  min-height: 20px;
+  font-size: 14px;
+  color: #2e7d32;
+}
+.msg.error {
+  color: #c62828;
+}
+.sub {
+  display: block;
+  font-size: 12px;
+  color: #888;
+}
+td select,
+td input[type='text'] {
+  padding: 6px 8px;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  font-size: 14px;
+  max-width: 200px;
+}
+td input[type='text'] {
+  margin-left: 6px;
+}

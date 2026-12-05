@@ -2,6 +2,10 @@ node_modules
 dist
 .git
 .env
+.env.*
+!.env.example
+.neon
+.claude
 *.log
 exports
 prisma/dev.db

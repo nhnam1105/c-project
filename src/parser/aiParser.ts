@@ -1,9 +1,9 @@
-// Bóc tách bằng AI (Anthropic Claude) cho tin nhắn text không khớp cú pháp,
+// Bóc tách bằng AI (Google Gemini) cho tin nhắn text không khớp cú pháp,
 // hoặc ảnh chụp màn hình doanh thu.
 //
-// Gọi Claude yêu cầu trả JSON đúng schema để dễ xử lý.
+// Gọi Gemini yêu cầu trả JSON đúng schema để dễ xử lý.
 
-import Anthropic from '@anthropic-ai/sdk';
+import { GoogleGenAI } from '@google/genai';
 import { config } from '../config.js';
 import { log } from '../lib/logger.js';
 import type { ParsedReport } from './types.js';
@@ -39,12 +39,19 @@ Quy tắc:
 - Nếu một trường không có, dùng 0 cho các trường tiền, null cho chuyen và date.
 - Chỉ trả JSON, không kèm text khác.`;
 
-function getClient(): Anthropic {
-  if (!config.ai.anthropicApiKey) {
-    throw new Error('Thiếu ANTHROPIC_API_KEY trong .env');
+function getClient(): GoogleGenAI {
+  if (!config.ai.geminiApiKey) {
+    throw new Error('Thiếu GEMINI_API_KEY trong .env');
   }
-  return new Anthropic({ apiKey: config.ai.anthropicApiKey });
+  return new GoogleGenAI({ apiKey: config.ai.geminiApiKey });
 }
+
+// Cấu hình chung: system prompt + ép trả JSON.
+const GENERATION_CONFIG = {
+  systemInstruction: SYSTEM_PROMPT,
+  responseMimeType: 'application/json',
+  maxOutputTokens: 1024,
+} as const;
 
 function extractJson(text: string): AiRawResult | null {
   const cleaned = text
@@ -59,14 +66,6 @@ function extractJson(text: string): AiRawResult | null {
   } catch {
     return null;
   }
-}
-
-// Gộp các khối text trong phản hồi của Claude thành chuỗi.
-function responseText(msg: Anthropic.Message): string {
-  return msg.content
-    .filter((b): b is Anthropic.TextBlock => b.type === 'text')
-    .map((b) => b.text)
-    .join('\n');
 }
 
 function toParsedReport(raw: AiRawResult): ParsedReport {
@@ -104,18 +103,12 @@ function toParsedReport(raw: AiRawResult): ParsedReport {
 export async function parseTextWithAI(text: string): Promise<ParsedReport | null> {
   try {
     const client = getClient();
-    const msg = await client.messages.create({
-      model: config.ai.claudeModel,
-      max_tokens: 1024,
-      system: SYSTEM_PROMPT,
-      messages: [
-        {
-          role: 'user',
-          content: `Tin nhắn cần bóc tách:\n"""${text}"""`,
-        },
-      ],
+    const res = await client.models.generateContent({
+      model: config.ai.geminiModel,
+      contents: `Tin nhắn cần bóc tách:\n"""${text}"""`,
+      config: GENERATION_CONFIG,
     });
-    const out = responseText(msg);
+    const out = res.text ?? '';
     const raw = extractJson(out);
     if (!raw) {
       log.warn('AI (text) không trả JSON hợp lệ:', out.slice(0, 200));
@@ -128,7 +121,7 @@ export async function parseTextWithAI(text: string): Promise<ParsedReport | null
   }
 }
 
-// Chuyển mime type sang kiểu Anthropic chấp nhận.
+// Chuẩn hoá mime type ảnh về các kiểu Gemini chấp nhận.
 function toMediaType(
   mimeType: string
 ): 'image/jpeg' | 'image/png' | 'image/gif' | 'image/webp' {
@@ -146,24 +139,19 @@ export async function parseImageWithAI(
 ): Promise<ParsedReport | null> {
   try {
     const client = getClient();
-    const msg = await client.messages.create({
-      model: config.ai.claudeModel,
-      max_tokens: 1024,
-      system: SYSTEM_PROMPT,
-      messages: [
+    const res = await client.models.generateContent({
+      model: config.ai.geminiModel,
+      contents: [
         {
           role: 'user',
-          content: [
+          parts: [
             {
-              type: 'image',
-              source: {
-                type: 'base64',
-                media_type: toMediaType(mimeType),
+              inlineData: {
+                mimeType: toMediaType(mimeType),
                 data: imageBuffer.toString('base64'),
               },
             },
             {
-              type: 'text',
               text: `${
                 caption ? `Chú thích kèm ảnh: "${caption}"\n` : ''
               }Hãy đọc ảnh chụp màn hình doanh thu và trích xuất.`,
@@ -171,8 +159,9 @@ export async function parseImageWithAI(
           ],
         },
       ],
+      config: GENERATION_CONFIG,
     });
-    const out = responseText(msg);
+    const out = res.text ?? '';
     const raw = extractJson(out);
     if (!raw) {
       log.warn('AI (image) không trả JSON hợp lệ:', out.slice(0, 200));

@@ -1,0 +1,15 @@
+# Files gcloud must not upload to Cloud Build (secrets live in Secret Manager)
+.gcloudignore
+.git
+.gitignore
+node_modules
+dist
+.env
+.env.*
+!.env.example
+.neon
+.claude
+*.log
+exports
+prisma/dev.db
+prisma/dev.db-journal

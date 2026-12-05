@@ -12,6 +12,7 @@
 import ExcelJS from 'exceljs';
 import { prisma } from '../lib/prisma.js';
 import { listReports, type ReportFilter } from './reportService.js';
+import { normalizeReportDate } from '../lib/date.js';
 
 const K = 1000; // hệ số quy đổi nghìn đồng -> VNĐ
 
@@ -82,8 +83,15 @@ export async function buildExcelBuffer(filter: ReportFilter): Promise<Buffer> {
   const reports = await listReports(filter);
 
   // ----- Chuẩn bị danh mục xe + tài xế theo ca -----
-  const chats = await prisma.telegramChat.findMany({
+  // Cấu hình ca đang hiệu lực tại ngày cuối của bộ lọc (mặc định: hôm nay).
+  const asOf = normalizeReportDate(filter.to ?? new Date());
+  const assignments = await prisma.shiftAssignment.findMany({
+    where: {
+      startDate: { lte: asOf },
+      OR: [{ endDate: null }, { endDate: { gte: asOf } }],
+    },
     include: { car: true, driver: true },
+    orderBy: { startDate: 'asc' },
   });
   const cars = await prisma.car.findMany({ orderBy: { plate: 'asc' } });
 
@@ -96,19 +104,17 @@ export async function buildExcelBuffer(filter: ReportFilter): Promise<Buffer> {
       driverNight: '',
     });
   }
-  // Gán tài xế theo ca dựa trên nhóm chat
-  for (const chat of chats) {
-    if (!chat.car) continue;
-    const cat = catalogMap.get(chat.car.plate);
+  // Gán tài xế theo ca dựa trên cấu hình ca admin đã nhập
+  for (const a of assignments) {
+    const cat = catalogMap.get(a.car.plate);
     if (!cat) continue;
-    const name = chat.driver?.name ?? '';
-    if (!name) continue;
-    if (chat.shift === 'EVENING' && !cat.driverNight) cat.driverNight = name;
-    else if (chat.shift === 'MORNING' && !cat.driverDay) cat.driverDay = name;
-    else if (!cat.driverDay) cat.driverDay = name;
+    const name = a.driver.name;
+    if (a.shift === 'EVENING' && !cat.driverNight) cat.driverNight = name;
+    else if (a.shift === 'MORNING' && !cat.driverDay) cat.driverDay = name;
+    else if (a.shift === 'FULL' && !cat.driverDay) cat.driverDay = name;
   }
-  // Bổ sung từ chính các báo cáo (khi chưa có chat liên kết): lấy tài xế
-  // theo ca thực tế đã báo cáo cho xe đó.
+  // Bổ sung từ chính các báo cáo: lấy tài xế theo ca thực tế đã báo cáo
+  // cho xe đó (khi chưa có cấu hình ca).
   for (const r of reports) {
     const plate = r.car?.plate;
     const name = r.driver?.name;

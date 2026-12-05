@@ -21,7 +21,7 @@ export async function parseMessageText(text: string): Promise<ParseOutcome> {
   }
 
   // Regex chưa chắc chắn -> thử AI nếu bật
-  if (config.ai.enabled && config.ai.anthropicApiKey) {
+  if (config.ai.enabled && config.ai.geminiApiKey) {
     const aiResult = await parseTextWithAI(text);
     if (aiResult && aiResult.confident) {
       return { report: aiResult, source: 'AI_TEXT' };
@@ -41,7 +41,7 @@ export async function parseMessageImage(
   mimeType: string,
   caption?: string
 ): Promise<ParseOutcome | null> {
-  if (!config.ai.enabled || !config.ai.anthropicApiKey) {
+  if (!config.ai.enabled || !config.ai.geminiApiKey) {
     return null;
   }
   const aiResult = await parseImageWithAI(buffer, mimeType, caption);

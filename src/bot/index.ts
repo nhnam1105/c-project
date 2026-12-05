@@ -9,6 +9,7 @@ import { Bot, type Context } from 'grammy';
 import { config, assertBotConfig } from '../config.js';
 import { log } from '../lib/logger.js';
 import { resolveChat } from '../services/chatService.js';
+import { resolveSender } from '../services/assignmentService.js';
 import { saveReport } from '../services/reportService.js';
 import { parseMessageText, parseMessageImage } from '../parser/index.js';
 import { formatReportDateVN } from '../lib/date.js';
@@ -70,6 +71,15 @@ function buildConfirmation(opts: {
   return lines.join('\n');
 }
 
+// Nhắc người gửi chưa được admin gán tài xế/ca.
+function withConfigHint(warnings: string[], configured: boolean): string[] {
+  if (configured) return warnings;
+  return [
+    ...warnings,
+    'Bạn chưa có ca nào đang hiệu lực cho ngày này — báo cáo đang chờ, nhờ admin cấu hình ở portal.',
+  ];
+}
+
 // ===== Lệnh =====
 bot.command('start', (ctx) =>
   ctx.reply(
@@ -82,39 +92,47 @@ bot.command('start', (ctx) =>
 bot.command('help', (ctx) =>
   ctx.reply(
     'Các lệnh:\n' +
-      '/today - xem tổng doanh thu hôm nay của nhóm này\n' +
-      '/me - xem thông tin xe/tài xế của nhóm này\n\n' +
+      '/today - xem tổng doanh thu hôm nay của xe bạn đang chạy\n' +
+      '/me - xem xe/tài xế/ca đang hiệu lực của bạn\n' +
+      '/id - xem Telegram ID của bạn\n\n' +
       'Gửi báo cáo bằng text theo cú pháp, hoặc gửi ảnh chụp doanh thu.'
   )
 );
 
+// Cho lái xe tự xem Telegram ID của mình.
+bot.command('id', (ctx) =>
+  ctx.reply(`🆔 Telegram ID của bạn: ${ctx.from?.id ?? '(không xác định)'}`)
+);
+
 bot.command('me', async (ctx) => {
-  const chat = await resolveChat(String(ctx.chat.id), ctx.chat.title);
+  const sender = await resolveSender(ctx.from, normalizeReportDate(new Date()));
   const parts = [
-    `🚗 Xe: ${chat.car?.plate ?? '(chưa xác định)'}`,
-    `👤 Tài xế: ${chat.driver?.name ?? '(chưa xác định)'}`,
-    `🕐 Ca: ${SHIFT_LABEL[chat.shift] ?? chat.shift}`,
+    `🚗 Xe: ${sender.carPlate ?? '(chưa xác định)'}`,
+    `👤 Tài xế: ${sender.driver?.name ?? '(chưa có cấu hình)'}`,
+    `🕐 Ca: ${SHIFT_LABEL[sender.shift] ?? sender.shift}`,
   ];
-  if (!chat.carId || !chat.driverId) {
+  if (!sender.configured) {
     parts.push('');
     parts.push(
-      'ℹ️ Đổi tên nhóm theo dạng "Biển số - Tên tài xế" để hệ thống tự nhận diện, vd: "30A-12345 - Nguyễn Văn A".'
+      'ℹ️ Hôm nay bạn chưa có ca nào đang hiệu lực. Nhờ admin cấu hình ở portal (tab Cấu hình ca).'
     );
   }
   await ctx.reply(parts.join('\n'));
 });
 
 bot.command('today', async (ctx) => {
-  const chat = await resolveChat(String(ctx.chat.id), ctx.chat.title);
   const today = normalizeReportDate(new Date());
-  const { totals } = await summarize({
-    from: today,
-    to: today,
-    ...(chat.carId ? { carId: chat.carId } : {}),
-    ...(chat.driverId ? { driverId: chat.driverId } : {}),
-  });
+  const sender = await resolveSender(ctx.from, today);
+  if (!sender.carId) {
+    await ctx.reply(
+      'ℹ️ Hôm nay bạn chưa có ca nào đang hiệu lực nên chưa biết xe nào. Nhờ admin cấu hình ở portal (tab Cấu hình ca).'
+    );
+    return;
+  }
+  // Tổng của cả xe trong ngày (gồm cả hai ca).
+  const { totals } = await summarize({ from: today, to: today, carId: sender.carId });
   await ctx.reply(
-    `📊 Hôm nay (${formatReportDateVN(today)}):\n` +
+    `📊 Xe ${sender.carPlate} — hôm nay (${formatReportDateVN(today)}):\n` +
       `• Tổng: ${money(totals.tong)}\n` +
       `• Ck: ${money(totals.ck)}\n` +
       `• Xanh: ${money(totals.xanh)} | Ngoài: ${money(totals.ngoai)}\n` +
@@ -140,32 +158,36 @@ bot.on('message:photo', async (ctx) => {
     const outcome = await parseMessageImage(buffer, 'image/jpeg', caption);
     if (!outcome) {
       await ctx.reply(
-        '⚠️ Chưa bật AI đọc ảnh (thiếu ANTHROPIC_API_KEY) hoặc không đọc được ảnh. Vui lòng gửi báo cáo bằng text.'
+        '⚠️ Chưa bật AI đọc ảnh (thiếu GEMINI_API_KEY) hoặc không đọc được ảnh. Vui lòng gửi báo cáo bằng text.'
       );
       return;
     }
+
+    const reportDate = outcome.report.reportDate ?? normalizeReportDate(new Date());
+    const sender = await resolveSender(ctx.from, reportDate);
 
     const saved = await saveReport({
       parsed: outcome.report,
       source: outcome.source,
       chatId: chat.id,
-      carId: chat.carId,
-      driverId: chat.driverId,
-      shift: chat.shift,
+      carId: sender.carId,
+      driverId: sender.driverId,
+      shift: sender.shift,
       rawText: caption ?? null,
       imageUrl: url,
       telegramMsgId: String(ctx.message.message_id),
+      senderId: sender.telegramUserId,
     });
 
     await ctx.reply(
       buildConfirmation({
         isUpdate: saved.isUpdate,
-        date: outcome.report.reportDate ?? normalizeReportDate(new Date()),
-        shift: chat.shift,
-        carPlate: chat.car?.plate,
-        driverName: chat.driver?.name,
+        date: reportDate,
+        shift: sender.shift,
+        carPlate: sender.carPlate,
+        driverName: sender.driver?.name,
         ...outcome.report,
-        warnings: saved.warnings,
+        warnings: withConfigHint(saved.warnings, sender.configured),
         source: outcome.source,
       })
     );
@@ -191,27 +213,30 @@ bot.on('message:text', async (ctx) => {
   try {
     const chat = await resolveChat(String(ctx.chat.id), ctx.chat.title);
     const outcome = await parseMessageText(text);
+    const reportDate = outcome.report.reportDate ?? normalizeReportDate(new Date());
+    const sender = await resolveSender(ctx.from, reportDate);
 
     const saved = await saveReport({
       parsed: outcome.report,
       source: outcome.source,
       chatId: chat.id,
-      carId: chat.carId,
-      driverId: chat.driverId,
-      shift: chat.shift,
+      carId: sender.carId,
+      driverId: sender.driverId,
+      shift: sender.shift,
       rawText: text,
       telegramMsgId: String(ctx.message.message_id),
+      senderId: sender.telegramUserId,
     });
 
     await ctx.reply(
       buildConfirmation({
         isUpdate: saved.isUpdate,
-        date: outcome.report.reportDate ?? normalizeReportDate(new Date()),
-        shift: chat.shift,
-        carPlate: chat.car?.plate,
-        driverName: chat.driver?.name,
+        date: reportDate,
+        shift: sender.shift,
+        carPlate: sender.carPlate,
+        driverName: sender.driver?.name,
         ...outcome.report,
-        warnings: saved.warnings,
+        warnings: withConfigHint(saved.warnings, sender.configured),
         source: outcome.source,
       })
     );
